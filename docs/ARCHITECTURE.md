@@ -18,7 +18,7 @@
 | Service worker | `extension/background.js` | Opens the watch tab and puts the player script into it. |
 | Player | `extension/content/player.js`, `drift.js` | Reads the host's video, steers a guest's video. |
 | Overlay | `extension/content/overlay.js` | Draws messages, the ready check and the sound button over the video. |
-| Updates | `extension/update/`, `extension/shared/release.js` | Fetches, checks and writes new versions. |
+| New versions | `extension/updates.js`, `extension/shared/version.js` | Looks for a newer version and tells the user. |
 | Panel | `extension/sidepanel/` | Shows the room, passes clicks on. |
 
 **Why an offscreen document?** Chrome stops a service worker after about 30 seconds without work, and the side panel can be closed at any time. Either would end the connection. An offscreen document stays, but may only use `chrome.runtime`, so tabs and permissions go through the service worker.
@@ -116,16 +116,14 @@ There are two separate questions:
 
 People can still limit the extension to some sites in Chrome's settings. Then the page of a video from another site is not opened. They see the whole link and a button, and the others see why that person is missing. `background.js` checks this before it opens anything.
 
-## Updates
+## New versions
 
-The extension is loaded by hand, so Chrome does not update it. It does it by itself:
+The extension is loaded by hand, so the browser does not update it. `updates.js` only looks and tells:
 
-1. **Access to the folder.** The user chooses the folder of the extension once. The handle is kept in IndexedDB. `isOurs()` puts a file there and looks whether it appears inside the extension, so that a wrong folder is noticed. The access only lasts after a restart of Chrome and the answer "Allow on every visit", which Chrome does not offer earlier.
-2. **One file.** `update.json` in the public repository holds the version and the text of all files. One download, so old and new files cannot get mixed up. `cleanRelease()` refuses paths that leave the folder and anything that is not this extension.
-3. **When.** An alarm wakes the service worker every three hours. It only installs while no room, no panel and no page of the extension is open, because starting the new version closes them.
-4. **How.** All files are written, the manifest last. Then `chrome.runtime.reload()`. Files that a new version no longer has stay in the folder; nothing is ever deleted there.
+- **Is there something newer?** Every three hours and at the start of the browser, the service worker reads the version from the manifest in the public repository. The icon shows NEW until the user has seen the news in the panel. In a room, the icon belongs to the room.
+- **Has it arrived in the folder?** An extension reads its own files from the disk. If the manifest there is newer than the one that is running, somebody has replaced the files or run `git pull`, and the panel offers `chrome.runtime.reload()`.
 
-Whoever can write to the public repository can run code in the browsers of all users. Protect that account with two-factor authentication.
+Ways to install new versions without the user were tried and dropped, all on Windows: a signed package that the browser updates itself is switched off by Chrome, Edge and Brave unless an administrator allows it in the registry; a helper program that writes the files is too much to ask for; access to the folder from within the extension takes three steps and does not exist in Brave.
 
 ## Measured
 

@@ -19,6 +19,11 @@
   </section>
 
   <main id="start" hidden>
+    <section id="news" class="card" role="status" hidden>
+      <h2 id="newsTitle"></h2>
+      <p id="newsText"></p>
+      <button type="button" id="newsButton"></button>
+    </section>
     <div class="field">
       <label for="name">Your name (others in the room see it)</label>
       <input id="name" name="name" form="createForm" type="text" required maxlength="24" autocomplete="nickname" spellcheck="false">
@@ -34,9 +39,10 @@
       <p id="codeHelp" class="dim">12 letters and digits, from the host. Spaces do not matter. The connection is direct: the host can see your IP address, and you can see theirs.</p>
       <button type="submit">Join room</button>
     </form>
-    <section id="updates" class="dim" aria-label="Version and updates">
-      <p id="updateText" role="status"></p>
-      <button type="button" id="updateButton" class="small" hidden></button>
+    <section id="updates" aria-label="Version and updates">
+      <p id="updateText" class="dim" role="status"></p>
+      <button type="button" id="checkUpdate" class="small">Check for updates</button>
+      <label class="tick"><input type="checkbox" id="checkUpdates"> Check automatically and tell me</label>
     </section>
   </main>
 

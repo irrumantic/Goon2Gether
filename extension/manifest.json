@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Goon2Gether",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Watch videos in sync with friends on the sites you already use, with a shared queue. Peer to peer.",
   "minimum_chrome_version": "116",
   "permissions": ["alarms", "offscreen", "scripting", "sidePanel", "storage"],

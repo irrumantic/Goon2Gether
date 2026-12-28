@@ -42,7 +42,7 @@ async function web(served) {
   });
   const server = https.createServer({ key: fs.readFileSync(pem), cert: fs.readFileSync(pem) }, (q, r) => {
     const u = new URL(q.url, 'https://' + q.headers.host), file = files[u.pathname];
-    if (u.hostname === 'raw.githubusercontent.com') { r.statusCode = served.release ? 200 : 404; return r.end(JSON.stringify(served.release)); }
+    if (u.hostname === 'raw.githubusercontent.com') { r.statusCode = served.version === null ? 404 : 200; return r.end(JSON.stringify({ version: served.version })); }
     if (!file) {
       if (u.searchParams.has('embed')) { r.setHeader('content-type', 'text/html'); return r.end(`<!doctype html><title>Embedded</title><iframe src="https://player.example.net/watch?v=inner" allow="autoplay; fullscreen" style="width:640px;height:400px;border:0"></iframe>`); }
       if (u.pathname === '/novideo') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><title>No video here</title><p>text'); }
@@ -67,7 +67,8 @@ async function web(served) {
 
 /* ---------- people ---------- */
 export async function world({ delay = 0, jitter = 0 } = {}) {
-  const served = { release: null };                 // what the public repository offers as an update
+  // the newest version, as far as the public repository says; null: it does not answer
+  const served = { version: JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'))).version };
   const server = await web(served), port = server.address().port;
   const peerPort = await new Promise((r) => { const s = PeerServer({ port: 0, host: '127.0.0.1', path: '/' }, (l) => r(l.address().port)); s.on('error', () => {}); });
   const signal = { host: '127.0.0.1', port: peerPort, path: '/', secure: false, config: { iceServers: [] }, delay, jitter };
@@ -75,14 +76,12 @@ export async function world({ delay = 0, jitter = 0 } = {}) {
 
   /** access: the sites this person allows. Everything, unless they have limited it in Chrome's settings.
       ask: as a host, do they decide who gets in? Off here, so that only the test about it has to answer.
-      updates: is this a published copy, one that looks for updates?
       skew: how wrong this person's clock is, in ms. The pages keep the real time, so the measurements are not affected. */
-  async function person(name, { access = ['*://*/*'], ask = false, updates = false, skew = 0 } = {}) {
+  async function person(name, { access = ['*://*/*'], ask = false, skew = 0 } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2g-')), ext = path.join(dir, 'ext');
     fs.cpSync(path.join(ROOT, 'extension'), ext, { recursive: true });
     const manifest = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json')));
     fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: access }));
-    if (updates) fs.writeFileSync(path.join(ext, 'update/source.js'), "export const SOURCE = 'somebody/goon2gether';");
     if (skew) for (const f of ['shared/clock.js', 'content/drift.js']) {
       const file = path.join(ext, f);
       fs.writeFileSync(file, `if (!globalThis.__skew) { const now = Date.now; Date.now = () => now() + ${skew}; globalThis.__skew = 1; }\n` + fs.readFileSync(file, 'utf8'));
@@ -106,7 +105,7 @@ export async function world({ delay = 0, jitter = 0 } = {}) {
     await panel.goto(url);
     await panel.evaluate((s) => chrome.storage.local.set(s), { signal, askJoin: ask });
     const me = {
-      name, ctx, panel, errors,
+      name, ctx, panel, errors, ext,
       view: () => me.panel.evaluate(() => chrome.runtime.sendMessage({ to: 'room', t: 'view' })),
       tab: () => ctx.pages().find((p) => p.url().startsWith('https:')) ?? null,
       async create() { await me.panel.fill('#name', name); await me.panel.click('#createForm button'); await me.panel.waitForSelector('#room:not([hidden])'); return me.panel.textContent('#roomCode'); },

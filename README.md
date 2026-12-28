@@ -8,11 +8,10 @@ There is no server of our own: the people in a room are connected directly to th
 
 ## Try it
 
-1. Download this repository (**Code**, **Download ZIP**) and unpack it into a folder that can stay where it is.
+1. Download this repository (**Code**, **Download ZIP**) and unpack it into a folder that can stay where it is, or clone it with Git.
 2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `extension` folder. There is nothing to build.
 3. Click the extension's icon to open the side panel.
-4. Press **Let it update itself** at the bottom of the panel. See [Updates](#updates).
-5. One person creates a room and sends the code to the others. The host lets each of them in.
+4. One person creates a room and sends the code to the others. The host lets each of them in.
 
 Needs Chrome or Edge 116 or later.
 
@@ -35,14 +34,16 @@ Emotes are left for later on purpose.
 
 ## Updates
 
-Chrome only updates extensions from its own store. Goon2Gether does it by itself, if you give it access to the folder you installed it from:
+Goon2Gether looks for a new version every three hours. If there is one, its icon shows **NEW**, and the panel says which one. You can turn that off at the bottom of the panel, or press **Check for updates** whenever you like. Everybody in a room needs the same version.
 
-1. Press **Let it update itself** and choose the folder. Chrome asks whether files there may be edited.
-2. Close Chrome and open it again. The panel reminds you of the last step: Chrome asks once more, choose **Allow on every visit**.
+It does not install anything by itself: browsers only do that for extensions from their own store. How to get the new version depends on how you got this one:
 
-From then on it looks for a new version every three hours and installs it when no room and no panel is open. Everybody in a room needs the same version, so it is best if everybody sets this up.
+- **As a ZIP file:** download it again and replace the content of your folder with the new one.
+- **With Git:** run `git pull` in your copy.
 
-Without this, the panel only tells you that there is a new version. Download it, replace the folder and press the reload button in `chrome://extensions`. A copy you have changed yourself, or made with `git clone`, is overwritten by an update too.
+Then open the panel. It notices the new files and offers to **Restart** with them. The button **Update** in `chrome://extensions` does the same.
+
+Always use the same folder. From another one, the browser takes it for another extension.
 
 ## Privacy
 
@@ -56,7 +57,7 @@ Without this, the panel only tells you that there is a new version. Download it,
 - Messages go through the host's browser. They are gone when the room ends.
 - The video site can tell that the extension shows something in the tab, but not read it.
 - Links are shared exactly as pasted. Some sites put personal data into their links.
-- To look for updates, your browser asks GitHub for one file every few hours. GitHub sees your IP address, as with any download.
+- To look for new versions, your browser asks GitHub for one small file every three hours, unless you turn that off. GitHub sees your IP address, as with any page you open there.
 - Nothing is stored except your name and a few settings, in your own browser. There are no statistics.
 
 ## Development

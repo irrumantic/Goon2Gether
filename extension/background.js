@@ -2,7 +2,7 @@
    Chrome stops it after about 30 s without work, so it keeps nothing in variables: the room lives in the offscreen
    document, and the little this file has to remember is in chrome.storage.session. */
 import { accessPattern, pageKey } from './shared/urls.js';
-import { access, install, look } from './update/updater.js';
+import { isAutomatic, look, unseen } from './updates.js';
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
@@ -66,20 +66,24 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 
 chrome.permissions.onAdded.addListener(() => toRoom({ t: 'accessChanged' }));
 
-/* ---------- updates ---------- */
+/* ---------- new versions ---------- */
 
-/** Never while a room is open, and not while somebody is looking at the panel: starting the new version closes it. */
-const inUse = async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT', 'SIDE_PANEL', 'TAB'] })).length > 0;
-async function update() {
-  try {
-    const release = await look();                    // also tells the panel, for people who have not set up the updates
-    if (release && (await access()) === 'granted' && !(await inUse())) await install(release);
-  } catch (e) { console.warn('No update:', e.message); }     // no network, for example; the next alarm tries again
+async function checkForUpdate() {
+  if (!(await isAutomatic())) return;
+  try { await look(); } catch (e) { console.warn('No news about updates:', e.message); return; }    // no network, for example; the next alarm tries again
+  if (!(await hasRoom())) await badge(0);
 }
-const watchForUpdates = () => chrome.alarms.create('update', { delayInMinutes: 1, periodInMinutes: 180 });
-chrome.runtime.onInstalled.addListener(watchForUpdates);
-chrome.runtime.onStartup.addListener(watchForUpdates);
-chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === 'update') update(); });
+const everyThreeHours = () => chrome.alarms.create('update', { periodInMinutes: 180 });
+for (const start of [chrome.runtime.onInstalled, chrome.runtime.onStartup]) start.addListener(() => { everyThreeHours(); checkForUpdate(); });
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === 'update') checkForUpdate(); });
+
+/** On the extension's icon. In a room, how much waits for the user while the panel is closed: messages, people at the door,
+    links to approve. If there is nothing, whether there is a new version. */
+async function badge(count) {
+  const text = count > 0 ? String(Math.min(count, 99)) : (await isAutomatic()) && (await unseen()) ? 'NEW' : '';
+  await chrome.action.setBadgeBackgroundColor({ color: '#6d28d9' });
+  await chrome.action.setBadgeText({ text });
+}
 
 const handlers = {
   startRoom: async () => { await startRoom(); return { ok: true }; },
@@ -90,15 +94,10 @@ const handlers = {
     const tab = watch && await chrome.tabs.update(watch.tabId, { active: true }).catch(() => null);
     return { shown: !!tab };
   },
-  /** What waits for the user while the side panel is closed: messages, people at the door, links to approve. */
-  badge: async ({ count }) => {
-    await chrome.action.setBadgeBackgroundColor({ color: '#6d28d9' });
-    await chrome.action.setBadgeText({ text: count > 0 ? String(Math.min(count, 99)) : '' });
-    return { ok: true };
-  },
+  badge: async ({ count }) => { await badge(count); return { ok: true }; },
   endRoom: async () => {
     await setWatch(null);
-    await chrome.action.setBadgeText({ text: '' });
+    await badge(0);
     if (await hasRoom()) await chrome.offscreen.closeDocument();
     return { ok: true };
   },

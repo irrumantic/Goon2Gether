@@ -1,9 +1,8 @@
 /* The side panel only shows the room and passes clicks on. Closing it does not end the room.
    Everything that comes from other people is written with textContent, never as HTML. */
 import { DEFAULT_SITES } from '../shared/sites.js';
-import { isNewer } from '../shared/release.js';
 import { accessPattern, pageKey, parseVideoUrl } from '../shared/urls.js';
-import { DOWNLOAD, RUNNING, access as updateAccess, install, look } from '../update/updater.js';
+import { HOW_TO, RUNNING, isAutomatic, known, look, markSeen, waiting } from '../updates.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (to, msg) => chrome.runtime.sendMessage({ to, ...msg }).catch(() => null);
@@ -282,31 +281,26 @@ $('copy').addEventListener('click', async () => {
   $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
 });
 
-/* ---------- updates: only on the first screen, because a new version ends the room ---------- */
+/* ---------- new versions: only on the first screen, because starting one ends the room ---------- */
 
-let updating = false;
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 async function drawUpdates() {
-  if (updating) return;
-  const { update } = await chrome.storage.local.get('update'), { folderChosen } = await chrome.storage.session.get('folderChosen');
-  const state = await updateAccess(), found = update?.found && isNewer(update.found, RUNNING) ? update.found : null;
-  const ready = state === 'granted', half = state === 'prompt' && !folderChosen;
-  $('updateText').textContent = `Version ${RUNNING}. ` + (state === 'off' ? '' : found ? `Version ${found} is out.` : ready ? `Updates itself.${update?.at ? ` This was the newest version on ${day.format(update.at)}.` : ''}`
-    : folderChosen ? 'Close Chrome and open it again to finish setting up the updates.' : half ? 'One step is left until it updates itself.' : '');
-  const [text, act] = found && ready ? ['Update now', updateNow] : half ? ['Finish', setUp] : state === 'none' ? ['Let it update itself', setUp] : ready ? ['Look for updates', lookNow] : [];
-  $('updateButton').hidden = !text; $('updateButton').textContent = text ?? ''; $('updateButton').onclick = act ?? null;
+  const { found, at } = await known(), ready = await waiting();
+  $('news').hidden = !found && !ready;
+  $('newsTitle').textContent = `Version ${ready ?? found} is ${ready ? 'in the folder' : 'out'}`;
+  $('newsText').textContent = ready ? 'Restart Goon2Gether to use it. This panel closes; open it again afterwards.' : `You have version ${RUNNING}. Everybody in a room needs the same one.`;
+  $('newsButton').textContent = ready ? 'Restart' : 'How to update';
+  $('newsButton').onclick = () => (ready ? chrome.runtime.reload() : chrome.tabs.create({ url: HOW_TO }));
+  $('updateText').textContent = `Version ${RUNNING}. ${!found && at ? `It was the newest on ${day.format(at)}.` : ''}`;
+  $('checkUpdates').checked = await isAutomatic();
+  if (found && !$('start').hidden) { await markSeen(found); send('background', { t: 'badge', count: 0 }); }
 }
-const setUp = () => chrome.tabs.create({ url: chrome.runtime.getURL('update/update.html') });
-async function lookNow() {
-  $('updateText').textContent = 'Looking…';
-  try { await look(); await drawUpdates(); } catch (e) { $('updateText').textContent = e.message; }
-}
-async function updateNow() {
-  updating = true;
-  $('updateButton').hidden = true; $('updateText').textContent = 'Updating. This panel closes; open it again afterwards.';
-  try { await install(await look()); } catch (e) { $('updateText').textContent = `The update did not work: ${e.message} You can download it from ${DOWNLOAD}`; }
-}
-chrome.storage.onChanged.addListener((c) => { if (c.update || c.folderChosen) drawUpdates(); });
+$('checkUpdate').addEventListener('click', async () => {
+  $('updateText').textContent = 'Checking…';
+  try { await look(); await drawUpdates(); } catch (e) { $('updateText').textContent = `That did not work. ${e.message}`; }
+});
+$('checkUpdates').addEventListener('change', (e) => chrome.storage.local.set({ checkUpdates: e.target.checked }));
+chrome.storage.onChanged.addListener((c) => { if (c.update || c.checkUpdates) drawUpdates(); });
 
 /* ---------- start ---------- */
 
@@ -318,7 +312,9 @@ function attach() {
 chrome.runtime.onMessage.addListener((m) => {
   if (m?.to !== 'panel') return;
   if (m.line) return addLine(m.line);
+  const ended = m.view.phase === 'idle' && V.phase !== 'idle';
   V = m.view;
+  if (ended) drawUpdates();
   if (V.phase !== 'idle') attach();                              // the room may have been started from another window
   refresh();
 });
