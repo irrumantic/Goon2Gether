@@ -19,9 +19,8 @@ await kim.press('Click for sound');
 await until('one click brings the sound', async () => kim.video((v) => !v.muted && !v.paused));
 
 // a guest without control stops for themselves
-await host.panel.click('#peopleTab');
-await host.panel.click('#peopleList input[aria-label="Gus can control the video"]');
-await until('the host takes control from Gus', async () => (await gus.panel.textContent('#notice')).includes('turned off your control'));
+await host.right('Gus', 'control the video');
+await until('the host takes control from Gus', async () => (await gus.panel.textContent('#notice')).includes('decided that you cannot control the video'));
 await host.panel.click('#videosTab');
 await wait(1200);
 await gus.key('k');

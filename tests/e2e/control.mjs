@@ -74,11 +74,14 @@ await host.key('k');
 await until('and undone', async () => (await states()).every((x) => !x.paused));
 
 /* ----- the host takes control away ----- */
+const boxes = ['control the video', 'choose the videos'], box = (words) => `#roomOptions input[aria-label="Everybody can ${words}"]`;
 await host.panel.click('#peopleTab');
-check(await host.panel.isChecked('#controlAll'), 'at first everybody has control');
-await host.panel.click('#peopleList input[aria-label="Gus can control the video"]');
-await until('the host takes it from one person', async () => (await gus.panel.textContent('#notice')).includes('turned off your control'));
-check(await host.panel.$eval('#controlAll', (e) => e.indeterminate), 'the box for all shows that it is mixed');
+check((await Promise.all(boxes.map((b) => host.panel.isChecked(box(b))))).every(Boolean), 'at first everybody may do everything');
+await host.right('Gus', 'choose the videos');
+await host.right('Gus', 'control the video');
+await until('the host takes it from one person', async () => (await gus.panel.textContent('#notice')).includes('decided that you cannot control the video'));
+check((await Promise.all(boxes.map((b) => host.panel.$eval(box(b), (e) => e.indeterminate)))).every(Boolean), 'the boxes for all show that it is mixed');
+check(await host.panel.isVisible('#peopleList input[aria-label="Gus can write in the chat"]'), 'the list of rights stays open while the room goes on');
 check(!(await gus.panel.isVisible('#next')) && (await kim.panel.isVisible('#next')), 'their buttons are gone, those of the others stay');
 await wait(1200);
 before = (await state(host)).at;
@@ -89,9 +92,9 @@ await kim.key('k');
 await until('others still pause for everybody', async () => (await states()).every((x) => x.paused));
 await kim.key('k');
 await until('and go on', async () => (await states()).every((x) => !x.paused));
-await host.panel.click('#controlAll'); await wait(300);                  // mixed -> all
-await until('one click gives it to all', async () => (await gus.panel.isVisible('#next')) && (await host.panel.isChecked('#controlAll')));
-await host.panel.click('#controlAll');
+await host.everybody(...boxes); await wait(300);                        // mixed -> all
+await until('one click gives it to all', async () => (await gus.panel.isVisible('#next')) && (await host.panel.isChecked(box('control the video'))));
+await host.everybody(...boxes);
 await until('and one takes it from all', async () => !(await gus.panel.isVisible('#next')) && !(await kim.panel.isVisible('#next')));
 await kim.panel.click('#leave');
 await until('Kim leaves', async () => (await host.people()).length === 2);
@@ -99,7 +102,7 @@ await kim.tab().close();
 await wait(500);
 await kim.join(code);
 await until('whoever arrives then has no control either', async () => (await host.people()).length === 3 && (await kim.panel.isVisible('#room')) && !(await kim.panel.isVisible('#next')));
-await host.panel.click('#controlAll');
+await host.everybody(...boxes);
 await until('all have it again', async () => (await kim.panel.isVisible('#next')) && (await gus.panel.isVisible('#next')));
 
 /* ----- two at once ----- */

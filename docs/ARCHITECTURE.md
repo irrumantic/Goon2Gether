@@ -12,7 +12,7 @@
 
 | Part | Files | Job |
 |---|---|---|
-| Rules | `extension/shared/` | People, chat, ready check, links, sites, queue, approvals, clock. No browser APIs, so they are unit tested. |
+| Rules | `extension/shared/` | Settings, people, rights, votes, chat, ready check, links, sites, queue, approvals, clock. No browser APIs, so they are unit tested. |
 | Room | `extension/offscreen/room.js` | The state of the room and everything that connects the other parts. |
 | Connection | `extension/offscreen/link.js` | Peer-to-peer messages. |
 | Service worker | `extension/background.js` | Opens the watch tab and puts the player script into it. |
@@ -31,7 +31,9 @@ Text from other people is only ever written as text, never as HTML. Links in the
 
 **Getting in.** Somebody with the code is connected before the host has decided, because the question itself needs the connection. Until then they are on `RoomState`'s waiting list: `toGuests` in `room.js` leaves them out of everything that is sent, and whatever they send is ignored. Always use `toGuests` for news about the room, not `link.broadcast`. Guests are not told who is waiting.
 
-**Control.** There is one right besides being the host: `person.control`. It covers play, pause, jumps, speed, which video is on, the order of the queue and the ready check. Everybody has it at first. These belong together, because whoever may jump can also jump to the end and so skip. Approving links and people, removing others and handing out control stay with the host. `RoomState.can()` decides.
+**Rights.** `person.rights` says what somebody may do; the list is in `settings.js`. `control`: play, pause, jumps, speed and the ready check. `videos`: which video is on, and the order of the queue. `add` and `chat`: what they say. Everybody has all of them at first. Approving links and people, removing others, rights and settings stay with the host. `RoomState.can()` decides. Somebody with `control` but without `videos` can still jump to the end of a video, after which the next one begins.
+
+**Votes.** Only people without a right can vote for what it allows. More than half of the people who are present have to agree. The host counts as present but does not vote, because they can simply do it; so with one guest, a vote is no more than a request. Votes to pause or go on expire after 30 seconds.
 
 **Names.** The host makes them unique, also against lookalikes with invisible characters, and removes brackets, so that nobody can pass for another person or for "(host)".
 
@@ -43,11 +45,13 @@ JSON text over one ordered connection between each guest and the host.
 
 | From a guest | |
 |---|---|
-| `hello {v, name}` | First message. `v` is the protocol version and has to match. |
+| `hello {v, name, ticket, last}` | First message. `v` is the protocol version and has to match. `ticket` and `last` only when coming back. |
+| `end` | Goodbye. Without it, the place is kept for a while. |
+| `vote {kind, on}` | `skip`, `pause` or `play`. |
 | `add {url, now, pos}`, `remove {id}`, `withdraw {id}` | Queue, and taking back a link that waits for approval. |
 | `say {text}` | A message for the chat. The host adds the name and the time, and limits how many come at once. |
 | `ready {on}` | Answer to a ready check. |
-| `play {id}`, `next {id}`, `move {id, step}`, `ask`, `startNow` | Queue and ready check, for people with control. `next` names the video to leave, so that two people at once do not skip two. |
+| `play {id}`, `next {id}`, `move {id, step}`, `ask`, `startNow` | Queue and ready check, for people with the right. `next` names the video to leave, so that two people at once do not skip two. |
 | `steer {id, playing, pos, rate}` | This person paused, jumped or changed the speed. Only what changed. |
 | `status {phase, drift}` | How the guest's video is doing. |
 | `ping {c}` | Clock measurement. |
@@ -57,7 +61,7 @@ A guest whose connection breaks before the first answer calls again, up to three
 | From the host | |
 |---|---|
 | `waiting` | Answer to `hello`: the host has to decide first. |
-| `welcome {you, room}`, `refused {text}` | The person is in, or is not. `refused` also ends the stay of somebody who is removed. |
+| `welcome {you, ticket, room}`, `refused {text}` | The person is in, or is not. `refused` also ends the stay of somebody who is removed. |
 | `room {room}` | Snapshot of people, queue, links waiting for approval, current video, ready check. |
 | `line {line}` | One line of the chat: `{id, kind, at, by, name, text}`. `kind` is `chat`, or `event` for "Kim joined". Not part of the snapshot, so newcomers do not get earlier ones. |
 | `sync {id, p}` | Position of the current video: `{playing, pos, at, rate}`. |
@@ -65,6 +69,14 @@ A guest whose connection breaks before the first answer calls again, up to three
 | `pong {c, h}`, `end` | Clock measurement; the room is closed. |
 
 Both sides send `alive` every 2 seconds. Whoever stays silent for 15 seconds is treated as gone.
+
+## Losing the connection
+
+A guest who goes on purpose says `end`. If a connection breaks without it, the host keeps the place for three minutes: name, rights and videos in the queue. The person counts as `lost`; nobody waits for them in a ready check or a vote.
+
+The guest calls again every few seconds, with the `ticket` from `welcome`. It is a secret between this guest and the host and never part of the room's snapshot. With it, the host puts them back into their place and sends the messages after `last`. It also works if the host has not noticed the break yet; the old connection is then dropped. Without a valid ticket, because the time is over or the host has removed the person, they stand at the door like anybody else.
+
+The guest's video goes on meanwhile. If it was the host who lost the connection, all guests do the same. If the host's browser is gone, they give up after three minutes.
 
 ## Staying in step
 
@@ -118,6 +130,8 @@ People can still limit the extension to some sites in Chrome's settings. Then th
 
 ## New versions
 
+The `key` in the manifest gives the extension the same id everywhere. Without it, the browser derives the id from the folder, and another folder means a new extension without name and settings. It is a public key; the private half was thrown away, because nothing is signed with it.
+
 The extension is loaded by hand, so the browser does not update it. `updates.js` only looks and tells:
 
 - **Is there something newer?** Every three hours and at the start of the browser, the service worker reads the version from the manifest in the public repository. The icon shows NEW until the user has seen the news in the panel. In a room, the icon belongs to the room.
@@ -131,15 +145,15 @@ Two Chromium browsers on one computer, a simulated line with 100 to 220 ms delay
 
 | | Worst difference | Median |
 |---|---|---|
-| 10 minutes without touching anything | 53 ms | 12 to 23 ms |
-| After the host jumps | 56 ms | 5 to 47 ms |
-| After a guest without control jumps away | 42 ms | 8 to 36 ms |
+| 10 minutes without touching anything | 53 ms | 12 to 24 ms |
+| After the host jumps | 56 ms | 5 to 49 ms |
+| After a guest without control jumps away | 42 ms | 8 to 41 ms |
 | At 1.5x speed | 210 ms | 4 to 58 ms |
 | Somebody who joins later | 60 ms | 8 to 51 ms |
 | After a guest pauses, plays, jumps or drags for everybody * | 85 ms | 5 to 51 ms |
 | Short video that starts over by itself * | 57 ms | 9 to 19 ms |
 
-Final runs of versions 0.1.0 to 0.3.0 together, with other browser tests running at the same time. Lines with * are from 0.3.0 only, with 60 to 120 ms delay. A host who waited alone for 7 minutes could still be joined.
+Final runs of versions 0.1.0 to 0.6.0 together, with other browser tests running at the same time. Lines with * are from 0.3.0 only, with 60 to 120 ms delay. A host who waited alone for 7 minutes could still be joined.
 
 A crashed browser is noticed after about 16 seconds.
 

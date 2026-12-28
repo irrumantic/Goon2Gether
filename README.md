@@ -20,13 +20,16 @@ Needs Chrome or Edge 116 or later.
 | | |
 |---|---|
 | **Room** | Join with a code of 12 letters and digits. It is shown in groups of four; spaces do not matter. The host lets people in one by one, unless they turn that off, and can remove somebody. The room ends when the host leaves. |
+| **Settings** | **Customize** sets up one room before you create it. **Settings** at the top decides what every new room starts with. |
+| **Lost connection** | Whoever loses the connection gets back in by themselves within three minutes, with their name, rights and videos, and without asking the host again. |
 | **In step** | Play, pause, jumps and speed apply to everybody, whoever does it, in the player of the page itself. Small differences are corrected with a slightly different speed, large ones with a jump. |
 | **Queue** | Everybody adds, starts, skips and orders videos. People remove their own, the host removes any. The next video opens by itself, in the same tab. |
 | **Open tab** | **Play this tab** plays the video that is open in your browser for everybody, from where you are. No link to copy. |
-| **Control** | Everybody has it at first. The host can take it from one person or from all, and give it back, in the People tab. The chat says who paused or jumped. |
+| **Rights** | At first everybody can control the video, choose the videos, add videos and write in the chat. The host can take each of these from one person or from all, and give it back, in the People tab. The chat says who paused or jumped. |
+| **Votes** | Only for people without the right: they can vote to skip, to pause or to go on. More than half of the people in the room have to agree. The host can turn votes off. |
 | **Sites** | Links from [listed sites](extension/shared/sites.js) go straight into the queue. Links from any other site wait until the host approves the video, or the whole site for this room. |
 | **Your own pause** | Somebody without control can still pause for themselves. Pressing play catches up. |
-| **Ready check** | Opens the video for everybody but keeps it paused. It starts by itself when all have pressed "I'm ready". Also good for a break. Anybody with control can start without the rest. |
+| **Ready check** | Opens the video for everybody but keeps it paused. It starts by itself when all have pressed "I'm ready". Also good for a break. Anybody who can control the video can start without the rest. |
 | **Chat** | In the side panel, and for a few seconds over the video, also in fullscreen. Each person can turn the messages over the video off. Newcomers do not see earlier messages. |
 | **People** | Everybody sees who is in step, loading, paused, or has left the video. |
 
@@ -43,7 +46,7 @@ It does not install anything by itself: browsers only do that for extensions fro
 
 Then open the panel. It notices the new files and offers to **Restart** with them. The button **Update** in `chrome://extensions` does the same.
 
-Always use the same folder. From another one, the browser takes it for another extension.
+Coming from version 0.5.0 or older, you have to do more, once: remove Goon2Gether in `chrome://extensions` and load the folder again. Since 0.6.0 the browser recognises it, also from another folder, and keeps your name and settings.
 
 ## Privacy
 

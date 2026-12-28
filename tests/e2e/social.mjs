@@ -21,7 +21,7 @@ await raw.evaluate(async (code) => {
   await new Promise((r) => c.on('open', r));
   c.on('data', (d) => { const m = JSON.parse(d); if (m.t !== 'alive') got.push(m); });
   window.tell = (m) => c.send(JSON.stringify(m));
-  tell({ t: 'hello', v: 3, name: 'Hanna' });
+  tell({ t: 'hello', v: 4, name: 'Hanna' });
   for (const m of [{ t: 'say', text: 'let me in' }, { t: 'add', url: 'https://www.youtube.com/watch?v=x' }, { t: 'ready', on: true }, { t: 'admit' }, { t: 'ping', c: 1 }]) tell(m);
 }, code);
 await until('the stranger waits as well, and cannot take the name of the host', async () => (await host.panel.$$eval('#waitingList li p', (l) => l.map((e) => e.textContent))).join() === 'Gus,Hanna 2');
@@ -120,7 +120,7 @@ await until('one can start without the others', async () => (await Promise.all([
 
 /* ----- limits ----- */
 await host.panel.click('#peopleTab');
-await host.panel.click('#askJoin');
+await host.panel.click('#roomOptions input[aria-label="Ask me before somebody joins"]');
 await kim.join(code);
 await until('the host can stop asking', async () => (await host.people()).length === 3 && kim.panel.isVisible('#room'));
 await kim.panel.evaluate(() => { for (let i = 0; i < 40; i++) chrome.runtime.sendMessage({ to: 'room', t: 'say', text: 'spam ' + i }); });

@@ -1,15 +1,18 @@
 /* The room of this browser. It lives in an offscreen document because the connection must outlast the service worker
    and the side panel. Three partners: the other people (Link), the player in the watch tab (ports) and the side panel. */
 import { HostClock, cleanPlayback, describe, positionAt } from '../shared/clock.js';
-import { LIMITS, RoomState, cleanText } from '../shared/room-state.js';
+import { LIMITS, RoomState, VOTE_LASTS, cleanText } from '../shared/room-state.js';
+import { RIGHTS } from '../shared/settings.js';
 import { pageKey, parseVideoUrl } from '../shared/urls.js';
 import { Link, cleanCode, newCode, showCode } from './link.js';
 
-const PROTOCOL = 3;
+const PROTOCOL = 4;
 const HOST = 'host';
 const SYNC_EVERY = 2000;      // the host repeats the position at least this often
 const SYNC_DRIFT = 0.08;      // ... and at once if it moved away from what was announced
 const KEPT = 200;             // messages each browser remembers
+const KEEP_PLACE = 180_000;   // how long somebody who has lost the connection can come back, and tries to
+const CALL_AGAIN = 2000;
 
 const fresh = (over = {}) => ({
   phase: 'idle',              // idle | connecting | waiting (for the host to let us in) | in
@@ -18,6 +21,11 @@ const fresh = (over = {}) => ({
   /* host: connection id -> id in the room. The room never shows connection ids: with one, a guest could call
      another guest directly and learn their IP address. */
   ids: new Map(),
+  tickets: new Map(),         // host: id in the room -> secret with which this person can come back
+  gone: new Map(),            // host: id in the room -> timer that gives up on somebody who has lost the connection
+  ticket: null,               // guest: our own secret
+  lostAt: null,               // guest: since when the connection has been lost
+  signal: null, keep: KEEP_PLACE,
   room: null,                 // the latest snapshot, for everybody
   clock: new HostClock(), playback: null, sent: null, sentAt: 0,
   self: { phase: 'idle', drift: null },
@@ -51,7 +59,7 @@ function show() {             // several changes in a row become one update
 }
 const view = () => ({
   phase: A.phase, code: A.code, me: A.me, host: A.host, room: A.room, self: A.self, blocked: A.blocked,
-  error: A.error, notice: A.notice, unread: A.unread, toasts: A.toasts,
+  error: A.error, notice: A.notice, unread: A.unread, toasts: A.toasts, lost: A.lostAt !== null,
 });
 function notice(text) { A.notice = cleanText(text, 200); show(); }
 
@@ -68,20 +76,21 @@ function toast(who, text) { if (A.toasts) active?.postMessage({ t: 'toast', who,
 
 /* ---------- entering and leaving ---------- */
 
-function create({ name, signal, askJoin, toasts }) {
+function create({ name, signal, settings, toasts }) {
   A.link?.close();
-  A = fresh({ phase: 'connecting', host: true, me: HOST, name, code: newCode(), toasts: toasts !== false });
+  A = fresh({ phase: 'connecting', host: true, me: HOST, name, code: newCode(), toasts: toasts !== false, keep: signal?.keep ?? KEEP_PLACE });
   const mine = A;
   A.link = new Link({
-    open() { mine.state = new RoomState(HOST, name, { askJoin: askJoin !== false }); mine.phase = 'in'; publish(); },
+    open() { mine.state = new RoomState(HOST, name, { settings }); mine.phase = 'in'; publish(); },
     join() {},                // a guest counts once they have said hello and the host has let them in
     message: hostMessage,
-    leave(peer) {
+    leave(peer) {             // without a goodbye: they may come back
       const id = mine.ids.get(peer);
       if (!id) return;
-      const person = mine.state.people.get(id);
-      mine.ids.delete(peer); mine.state.leave(id);
-      if (person) tellAll(mine.state.line('event', `${person.name} left`, Date.now()));
+      mine.ids.delete(peer);
+      if (!mine.state.people.has(id)) { mine.state.leave(id); return publish(); }
+      mine.state.lose(id);
+      mine.gone.set(id, setTimeout(() => goodbye(id), mine.keep));
       publish();
     },
     fail,
@@ -90,18 +99,45 @@ function create({ name, signal, askJoin, toasts }) {
   show();
 }
 
+/** Host: somebody has left for good. */
+function goodbye(id) {
+  const name = A.state?.people.get(id)?.name;
+  if (name === undefined) return;
+  forget(id);
+  A.state.leave(id);
+  tellAll(A.state.line('event', `${name} left`, Date.now()));
+  publish();
+}
+function forget(id) { clearTimeout(A.gone.get(id)); A.gone.delete(id); A.tickets.delete(id); A.ids.delete(peerOf(id)); }
+
 function join({ name, code, signal, toasts }) {
   A.link?.close();
-  A = fresh({ phase: 'connecting', name, code: showCode(code), toasts: toasts !== false });
+  A = fresh({ phase: 'connecting', name, code: showCode(code), toasts: toasts !== false, signal, keep: signal?.keep ?? KEEP_PLACE });
   if (cleanCode(code).length < 12) return fail('That room code is not complete.');
-  A.link = new Link({
+  call();
+  show();
+}
+
+/** Guest: calls the host, for the first time or because the connection was lost. */
+function call() {
+  const link = A.link = new Link({
     open() {},
-    join() { A.link.send(hostPeer(), { t: 'hello', v: PROTOCOL, name }); },
-    message(_, msg) { guestMessage(msg); },
-    leave() { fail(A.phase === 'in' ? 'The room has ended or the connection to the host was lost.' : 'The connection to the host was lost.'); },
-    fail,
-  }, signal);
-  A.link.join(code);
+    join() { if (A.link === link) link.send(hostPeer(), { t: 'hello', v: PROTOCOL, name: A.name, ticket: A.ticket, last: A.chat.at(-1)?.id }); },
+    message(_, msg) { if (A.link === link) guestMessage(msg); },
+    leave() { if (A.link === link) lost('The connection to the host was lost.'); },
+    fail(text) { if (A.link === link) lost(text); },
+  }, A.signal);
+  link.join(A.code);
+}
+
+/** Guest: whoever was in the room keeps trying for a while. The video goes on meanwhile. */
+function lost(text) {
+  if (A.phase !== 'in') return fail(text);
+  const link = A.link;
+  link.close();
+  A.lostAt ??= Date.now();
+  if (Date.now() - A.lostAt > A.keep) return fail('The connection to the host was lost, and the host did not answer any more.');
+  setTimeout(() => { if (A.link === link) call(); }, CALL_AGAIN);
   show();
 }
 const hostPeer = () => [...A.link.conns.keys()][0];
@@ -132,6 +168,8 @@ function hostMessage(peer, msg) {
     if (msg.v !== PROTOCOL) return refuse(peer, 'The host uses another version of Goon2Gether. Both of you need the newest one.');
     const known = A.ids.get(peer);                   // a second hello is a guest who called again
     if (known) return st.people.has(known) ? welcome(known) : A.link.send(peer, { t: 'waiting' });
+    const place = typeof msg.ticket === 'string' && [...A.tickets].find(([, ticket]) => ticket === msg.ticket)?.[0];
+    if (place && st.comeBack(place)) return takeBack(place, peer, msg.last);
     const id = 'p' + crypto.randomUUID().slice(0, 8), answer = st.knock(id, msg.name);
     if (answer === 'full') return refuse(peer, 'Too many people are waiting to get in. Try again later.');
     A.ids.set(peer, id);
@@ -145,6 +183,7 @@ function hostMessage(peer, msg) {
   const id = A.ids.get(peer);
   if (!id || !st.people.has(id)) return;             // whoever has not been let in has no say
   switch (msg.t) {
+    case 'end': return goodbye(id);
     case 'ping': return A.link.send(peer, { t: 'pong', c: msg.c, h: Date.now() });
     case 'add': {
       const r = act(id, 'add', { url: msg.url, now: msg.now, pos: msg.pos });
@@ -164,8 +203,19 @@ function toGuests(msg) {
   A.link.broadcast(msg, [...A.ids].filter(([, id]) => A.state.people.has(id)).map(([peer]) => peer));
 }
 function welcome(id, isNew = false) {
-  A.link.send(peerOf(id), { t: 'welcome', you: id, room: A.state.snapshot() });
+  if (!A.tickets.has(id)) A.tickets.set(id, crypto.randomUUID());
+  A.link.send(peerOf(id), { t: 'welcome', you: id, ticket: A.tickets.get(id), room: A.state.snapshot(Date.now()) });
   if (isNew) tellAll(A.state.line('event', `${A.state.people.get(id).name} joined`, Date.now()));
+}
+/** Somebody is back after losing the connection. They get what they have missed in the chat. */
+function takeBack(id, peer, last) {
+  const old = peerOf(id);                            // perhaps we have not noticed yet that the old connection is dead
+  if (old) { A.ids.delete(old); A.link.kick(old); }
+  clearTimeout(A.gone.get(id)); A.gone.delete(id);
+  A.ids.set(peer, id);
+  welcome(id);
+  if (Number.isFinite(last)) for (const line of A.chat) if (line.id > last) A.link.send(peer, { t: 'line', line });
+  publish();
 }
 function refuse(peer, text) {
   A.ids.delete(peer);
@@ -191,12 +241,24 @@ function steer(by, m) {
   return r;
 }
 const strayed = () => [...players.values()].some((p) => p.left);
-function tellControl(before) {
-  for (const p of A.state.people.values()) {
-    if (p.id === HOST || before.get(p.id) === p.control) continue;
-    A.link.send(peerOf(p.id), { t: 'notice', text: p.control ? 'You can control the video for everybody.' : 'The host has turned off your control of the video. You can still pause it for yourself.' });
+/** Tells people what they may do now, if that has changed. */
+function tellRights(before) {
+  for (const p of A.state.people.values()) for (const [right, words] of Object.entries(RIGHTS)) {
+    const had = before.get(p.id)?.[right];
+    if (p.id === HOST || had === p.rights[right]) continue;
+    const own = right === 'control' ? ' You can still pause it for yourself.' : '';
+    A.link.send(peerOf(p.id), { t: 'notice', text: p.rights[right] ? `You can ${words} now.` : `The host has decided that you cannot ${words}.${own}` });
   }
 }
+
+/** The room has voted for something. */
+function carryOut(kind) {
+  const st = A.state;
+  if (kind === 'skip') { st.advance(); newVideo(); }
+  else { active?.postMessage({ t: 'do', playing: kind === 'play' }); A.paused = kind === 'pause'; }
+  tellAll(st.line('event', `The room voted to ${{ skip: 'skip the video', pause: 'pause', play: 'go on' }[kind]}`, Date.now()));
+}
+function newVideo() { A.sent = null; A.playback = null; A.paused = false; }
 
 /* ---------- chat ---------- */
 
@@ -238,10 +300,15 @@ function act(by, what, m) {
     case 'move': r = st.move(by, m.id, m.step); break;
     case 'play': r = st.play(by, m.id); break;
     case 'next': r = st.next(by, m.id); break;
-    case 'control': case 'controlAll': {
-      const had = new Map([...st.people.values()].map((p) => [p.id, p.control]));
-      r = what === 'control' ? st.setControl(by, m.id, m.on) : st.setControlAll(by, m.on);
-      tellControl(had);
+    case 'right': case 'rightAll': {
+      const had = new Map([...st.people.values()].map((p) => [p.id, { ...p.rights }]));
+      r = what === 'right' ? st.setRight(by, m.id, m.right, m.on) : st.setRightAll(by, m.right, m.on);
+      tellRights(had);
+      break;
+    }
+    case 'vote': {
+      r = st.vote(by, m.kind, m.on, Date.now());
+      if (r.line) { tellAll(r.line); setTimeout(() => { if (A.state === st) publish(); }, VOTE_LASTS + 100); }     // it may expire
       break;
     }
     case 'admit': r = st.admit(by, m.id); if (r) welcome(m.id, true); break;
@@ -254,15 +321,15 @@ function act(by, what, m) {
     case 'kick': {
       const peer = peerOf(m.id), name = st.people.get(m.id)?.name;
       r = st.kick(by, m.id);
-      if (r) { refuse(peer, 'The host removed you from the room.'); tellAll(st.line('event', `${name} was removed by the host`, Date.now())); }
+      if (r) { forget(m.id); if (peer) refuse(peer, 'The host removed you from the room.'); tellAll(st.line('event', `${name} was removed by the host`, Date.now())); }
       break;
     }
-    case 'askJoin': r = st.setAskJoin(by, m.on); break;
+    case 'set': r = st.set(by, m.key, m.on); break;
     case 'ask': r = st.ask(by); break;
     case 'ready': r = st.setReady(by, m.on); break;
     case 'startNow': r = st.startNow(by); if (r) A.start = true; break;
   }
-  if (st.current !== before) { A.sent = null; A.playback = null; A.paused = false; }
+  if (st.current !== before) newVideo();
   publish();
   return r;
 }
@@ -271,10 +338,12 @@ function act(by, what, m) {
 function publish() {
   clearTimeout(A.publishTimer); A.publishTimer = 0;
   if (!A.state) return;
+  const now = Date.now();
+  for (const kind of A.state.decided(now)) carryOut(kind);
   if (A.state.settle()) A.start = true;              // the last one is ready
   A.state.playback = A.playback;
-  toGuests({ t: 'room', room: A.state.snapshot() });
-  applyRoom(A.state.snapshot(true));
+  toGuests({ t: 'room', room: A.state.snapshot(now) });
+  applyRoom(A.state.snapshot(now, true));
 }
 function publishSoon() { A.publishTimer ||= setTimeout(publish, 1000); }
 
@@ -282,11 +351,17 @@ function publishSoon() { A.publishTimer ||= setTimeout(publish, 1000); }
 
 function guestMessage(msg) {
   switch (msg.t) {
-    case 'waiting': if (A.phase === 'connecting') { A.phase = 'waiting'; show(); } return;
-    case 'welcome':
-      A.me = String(msg.you);
-      if (A.phase !== 'in') { A.phase = 'in'; pings = 0; ping(); }
+    case 'waiting':
+      if (A.lostAt !== null) { stopPlayers(); A = fresh({ link: A.link, name: A.name, code: A.code, signal: A.signal, keep: A.keep, toasts: A.toasts, phase: 'connecting' }); }   // too late: the place is gone
+      if (A.phase === 'connecting') { A.phase = 'waiting'; show(); }
+      return;
+    case 'welcome': {
+      const back = A.lostAt !== null;
+      A.me = String(msg.you); A.ticket = String(msg.ticket); A.lostAt = null;
+      if (A.phase !== 'in' || back) { A.phase = 'in'; pings = 0; ping(); }
+      if (back) A.link.send(hostPeer(), { t: 'status', ...A.self });
       return applyRoom(msg.room);
+    }
     case 'line': if (A.phase === 'in') addLine(msg.line); return;
     case 'room': if (A.phase === 'in') applyRoom(msg.room); return;
     case 'sync': {
@@ -321,7 +396,7 @@ function applyRoom(room) {
   const item = room.current;
   if ((item?.id ?? null) !== A.opened) openVideo(item);
   if (!A.host && item) { const p = cleanPlayback(room.playback); if (p) { A.playback = p; aim(); } }
-  const may = A.host || room.people.find((p) => p.id === A.me)?.control === true;
+  const may = A.host || room.people.find((p) => p.id === A.me)?.rights?.control === true;
   if (may !== A.may) { A.may = may; active?.postMessage({ t: 'may', on: may }); }
   tellCheck();
   show();
@@ -331,7 +406,7 @@ function applyRoom(room) {
 function checkView() {
   const c = A.room?.check;
   if (!c) return null;
-  const missing = A.room.people.filter((p) => !c.ready.includes(p.id)).map((p) => cleanText(p.name, LIMITS.name));
+  const missing = A.room.people.filter((p) => !p.lost && !c.ready.includes(p.id)).map((p) => cleanText(p.name, LIMITS.name));
   return { ready: c.ready.includes(A.me), missing: missing.slice(0, 3), more: Math.max(0, missing.length - 3) };
 }
 function tellCheck() {
@@ -441,9 +516,9 @@ chrome.runtime.onConnect.addListener((port) => {
 
 /* ---------- messages from the panel and the service worker ---------- */
 
-const HOST_ONLY = new Set(['approve', 'deny', 'admit', 'reject', 'kick', 'askJoin', 'control', 'controlAll']);
-/* What everybody can ask for. RoomState says no to people without control. */
-const FOR_ALL = new Set(['remove', 'withdraw', 'play', 'next', 'move', 'ask', 'startNow', 'ready', 'say', 'steer']);
+const HOST_ONLY = new Set(['approve', 'deny', 'admit', 'reject', 'kick', 'set', 'right', 'rightAll']);
+/* What everybody can ask for. RoomState says no to people without the right. */
+const FOR_ALL = new Set(['remove', 'withdraw', 'play', 'next', 'move', 'ask', 'startNow', 'ready', 'say', 'steer', 'vote']);
 
 /** Something this person wants from the room. The host decides at once, everybody else sends it there. */
 function request(m) {

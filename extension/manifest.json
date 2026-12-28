@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Goon2Gether",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Watch videos in sync with friends on the sites you already use, with a shared queue. Peer to peer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAosU4J7YFBzyAoJN0xgS6L/YnHahxwLlW8kfNy0G9gv8/OG8Uf2c26wPPLGkMpqtnG572fojOYVrjJh2piAclMi2AnUZovjXP4BVkb4vu6lgejbWe6bpz7T3Us4x8xQZv19dTPa3O9YHToUo8YeuNoZBcdhG1RywhVvUezHZzE8o5AScSBncmuKLiXqeKu/JegFGhhXdLwT9FrlrPxTXhxv9esja5GrDGO9R3Bk209KZYUtz3L7elHXLncvs2JHBAq0XZ8LuQhvsqCALZARWhTC26Xhldo1ovRaX41aPipIlX19MQiwvUQmJ26can4BAviCg/pLzHDwzWy+y8eVBwQQIDAQAB",
   "minimum_chrome_version": "116",
   "permissions": ["alarms", "offscreen", "scripting", "sidePanel", "storage"],
   "host_permissions": ["*://*/*"],

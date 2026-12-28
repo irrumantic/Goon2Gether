@@ -52,7 +52,7 @@ for (const [what, answer, says] of [['no answer', null, '(404)'], ['nonsense', '
   await host.panel.click('#checkUpdate');
   await until(`${what} is explained`, async () => (await text()).includes(says));
 }
-await host.panel.click('#checkUpdates');
+await host.panel.click('#openSettings'); await host.panel.click('#checkUpdates'); await host.panel.click('#closeSettings');
 await wait(200);
 await host.closePanel();
 w.served.version = '99.3.0';
@@ -72,7 +72,7 @@ fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manife
 await host.closePanel(); await host.openPanel();
 await until('new files in the folder are noticed', async () => (await news('Version 99.3.0 is in the folder')) && (await host.panel.textContent('#newsButton')) === 'Restart');
 const again = host.ctx.waitForEvent('serviceworker', { timeout: 15000 }).catch(() => null);
-await host.panel.click('#newsButton');
+await host.panel.click('#newsButton').catch(() => {});                   // the panel may be gone before the click is reported
 check(!!(await again), 'one click starts them');
 await wait(500);
 await host.openPanel();

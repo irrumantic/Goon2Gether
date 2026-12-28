@@ -66,12 +66,12 @@ async function web(served) {
 }
 
 /* ---------- people ---------- */
-export async function world({ delay = 0, jitter = 0 } = {}) {
+export async function world({ delay = 0, jitter = 0, keep } = {}) {   // keep: how long somebody who has lost the connection can come back, in ms
   // the newest version, as far as the public repository says; null: it does not answer
   const served = { version: JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'))).version };
   const server = await web(served), port = server.address().port;
   const peerPort = await new Promise((r) => { const s = PeerServer({ port: 0, host: '127.0.0.1', path: '/' }, (l) => r(l.address().port)); s.on('error', () => {}); });
-  const signal = { host: '127.0.0.1', port: peerPort, path: '/', secure: false, config: { iceServers: [] }, delay, jitter };
+  const signal = { host: '127.0.0.1', port: peerPort, path: '/', secure: false, config: { iceServers: [] }, delay, jitter, ...(keep && { keep }) };
   const everyone = [];
 
   /** access: the sites this person allows. Everything, unless they have limited it in Chrome's settings.
@@ -103,7 +103,7 @@ export async function world({ delay = 0, jitter = 0 } = {}) {
     worker.on?.('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     const url = `chrome-extension://${new URL(worker.url()).host}/sidepanel/panel.html`;
     await panel.goto(url);
-    await panel.evaluate((s) => chrome.storage.local.set(s), { signal, askJoin: ask });
+    await panel.evaluate((s) => chrome.storage.local.set(s), { signal, roomDefaults: { ask } });
     const me = {
       name, ctx, panel, errors, ext,
       view: () => me.panel.evaluate(() => chrome.runtime.sendMessage({ to: 'room', t: 'view' })),
@@ -153,6 +153,16 @@ export async function world({ delay = 0, jitter = 0 } = {}) {
       /** Opens a page in a tab of their own, in front, like anybody who browses */
       async browse(link) { const t = await ctx.newPage(); await t.goto(link); await t.bringToFront(); return t; },
       samples: async () => me.tab().evaluate(() => window.__s),
+      /** host: gives or takes a right of one person, or of everybody. words: as in "Gus can …" */
+      async right(name, words) {
+        await me.panel.click('#peopleTab');
+        const fold = `#peopleList summary[aria-label="What ${name} can do"]`;
+        if (!(await me.panel.$eval(fold, (s) => s.parentElement.open))) await me.panel.click(fold);
+        await me.panel.click(`#peopleList input[aria-label="${name} can ${words}"]`);
+      },
+      async everybody(...words) { await me.panel.click('#peopleTab'); for (const x of words) await me.panel.click(`#roomOptions input[aria-label="Everybody can ${x}"]`); },
+      /** The computer sleeps: nothing runs, nothing is sent, and nobody is told */
+      async sleep(ms) { execFileSync('pkill', ['-STOP', '-f', dir]); await wait(ms); execFileSync('pkill', ['-CONT', '-f', dir]); },
       crash() { execFileSync('pkill', ['-9', '-f', dir]); },      // no goodbye; the folder name is unique to this person
       async close() { await ctx.close().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); },
     };

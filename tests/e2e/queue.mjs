@@ -16,7 +16,7 @@ check((await gus.pending()).length === 1 && (await gus.panel.textContent('#pendi
 check((await kim.pending()).length === 0 && (await host.queue()).length === 1, 'it is not in the queue yet, and not shown to the others');
 
 // a guest with a changed extension sends what only the host may do, and what the host has taken from everybody
-await host.panel.click('#peopleTab'); await host.panel.click('#controlAll'); await host.panel.click('#videosTab');
+await host.everybody('control the video', 'choose the videos'); await host.panel.click('#videosTab');
 await until('without control there are no buttons for the queue', async () => !(await gus.panel.$('#queueList button:text("Play")')) && !!(await gus.panel.$('#queueList button:text("Remove")')));
 const id = (await host.view()).room.pending[0].id;
 await gus.panel.evaluate((id) => { for (const t of ['approve', 'play', 'next', 'move']) chrome.runtime.sendMessage({ to: 'room', t, id, wholeSite: true }); }, id);
@@ -28,19 +28,21 @@ await raw.evaluate(async ({ code, id }) => {
   const p = new Peer(server); await new Promise((r) => p.on('open', r));
   const c = p.connect('goon2gether-' + code.replace(/ /g, ''), { reliable: true }); await new Promise((r) => c.on('open', r));
   c.send('{"t":"add","url":"https://www.youtube.com/watch?v=stranger"}');            // before saying hello
-  c.send(JSON.stringify({ t: 'hello', v: 3, name: '<img src=x onerror=alert(1)>' }));
-  for (const t of ['approve', 'play', 'next', 'move', 'deny', 'ask', 'startNow', 'steer', 'control', 'controlAll', 'kick', 'admit', 'askJoin', 'room', 'sync', 'constructor']) c.send(JSON.stringify({ t, id, on: true, wholeSite: true, step: 1, playing: false }));
+  c.send(JSON.stringify({ t: 'hello', v: 4, name: '<img src=x onerror=alert(1)>' }));
+  for (const t of ['approve', 'play', 'next', 'move', 'deny', 'ask', 'startNow', 'steer', 'right', 'rightAll', 'set', 'kick', 'admit', 'room', 'sync', 'constructor']) c.send(JSON.stringify({ t, id, on: true, wholeSite: true, step: 1, playing: false }));
   c.send('not json'); c.send({ t: 'next' }); c.send('null');
   await new Promise((r) => setTimeout(r, 800));
+  c.send('{"t":"end"}');                                                                // a goodbye; otherwise the place is kept for a while
+  await new Promise((r) => setTimeout(r, 300));
   p.destroy();
 }, { code, id });
 await raw.close();
 await wait(300);
 const v = (await host.view()).room;
-check(v.pending.length === 1 && v.queue.length === 1 && !v.current && !v.approvedSites.length && !v.openControl && v.people.filter((p) => p.control).length === 1, 'guests cannot approve, play, skip or reorder, not even with forged messages');
+check(v.pending.length === 1 && v.queue.length === 1 && !v.current && !v.approvedSites.length && !v.settings.rights.control && v.people.filter((p) => p.rights.control).length === 1, 'guests cannot approve, play, skip or reorder, not even with forged messages');
 await until('the stranger is gone again', async () => (await host.people()).length === 3);
 
-await host.panel.click('#peopleTab'); await host.panel.click('#controlAll'); await host.panel.click('#videosTab');
+await host.everybody('control the video', 'choose the videos'); await host.panel.click('#videosTab');
 await host.panel.click('#pendingList button:text("Decline")');
 await until('a declined link disappears and its sender is told', async () => !(await gus.pending()).length && (await gus.panel.textContent('#notice')).includes('did not approve'));
 await gus.add('https://videos.example.com/watch?v=two&len=short');

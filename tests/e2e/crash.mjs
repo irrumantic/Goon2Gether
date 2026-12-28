@@ -1,18 +1,20 @@
 /* Browsers that vanish without a goodbye. */
 import { check, until, world } from './harness.mjs';
-const w = await world();
+const w = await world({ keep: 8000 });
 const [host, gus, kim] = await Promise.all([w.person('Hanna'), w.person('Gus'), w.person('Kim')]);
 const code = await host.create();
 await Promise.all([gus.join(code), kim.join(code)]);
 await until('three people are in the room', async () => (await kim.people()).length === 3);
 let t = Date.now();
 kim.crash();
-await until('a guest whose browser crashed leaves the list', async () => (await host.people()).length === 2 && (await gus.people()).length === 2, 25000);
+await until('a crashed guest is noticed', async () => (await host.people()).some((p) => p.includes('Reconnecting')), 25000);
 check(Date.now() - t < 20000, 'within 20 s', `${((Date.now() - t) / 1000).toFixed(1)} s`);
+await until('and leaves the list when they do not come back', async () => (await host.people()).length === 2 && (await gus.people()).length === 2, 12000);
 t = Date.now();
 host.crash();
-await until('the guests learn that the host is gone', async () => (await gus.panel.textContent('#error')).includes('connection to the host was lost'), 25000);
+await until('the guests notice that the host is gone', async () => gus.panel.isVisible('#lost'), 25000);
 check(Date.now() - t < 20000, 'within 20 s', `${((Date.now() - t) / 1000).toFixed(1)} s`);
+await until('and give up when the host does not come back', async () => (await gus.panel.textContent('#error')).includes('did not answer any more') && gus.panel.isVisible('#start'), 25000);
 
 // a host that hangs up on the first call without a word, and answers the second one
 const other = await w.person('Olga'), fake = await other.ctx.newPage();

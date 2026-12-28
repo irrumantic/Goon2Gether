@@ -8,7 +8,10 @@
   <script type="module" src="panel.js"></script>
 </head>
 <body>
-  <h1>Goon2Gether</h1>
+  <header class="row spread">
+    <h1>Goon2Gether</h1>
+    <button type="button" id="openSettings" class="small" hidden>Settings</button>
+  </header>
   <p id="error" class="card bad" role="alert" hidden></p>
   <p id="notice" class="card" role="status" hidden></p>
 
@@ -30,7 +33,14 @@
     </div>
     <form id="createForm" aria-labelledby="createTitle">
       <h2 id="createTitle">Create a room</h2>
-      <button type="submit" class="main">Create room</button>
+      <div class="row">
+        <button type="submit" class="main">Create room</button>
+        <button type="button" id="customize" aria-expanded="false" aria-controls="custom">Customize</button>
+      </div>
+      <div id="custom" class="card" hidden>
+        <div id="customOptions"></div>
+        <p class="dim">This is only for the room you create now. What every room starts with is in the settings.</p>
+      </div>
     </form>
     <form id="joinForm" aria-labelledby="joinTitle">
       <h2 id="joinTitle">Join a room</h2>
@@ -42,7 +52,19 @@
     <section id="updates" aria-label="Version and updates">
       <p id="updateText" class="dim" role="status"></p>
       <button type="button" id="checkUpdate" class="small">Check for updates</button>
-      <label class="tick"><input type="checkbox" id="checkUpdates"> Check automatically and tell me</label>
+    </section>
+  </main>
+
+  <main id="settings" hidden>
+    <div class="row spread"><h2>Settings</h2><button type="button" id="closeSettings" class="small">Back</button></div>
+    <section class="card">
+      <h3>Every new room</h3>
+      <div id="defaultOptions"></div>
+    </section>
+    <section class="card">
+      <h3>For me</h3>
+      <label class="tick"><input type="checkbox" data-setting="toasts"> Show messages in the video tab too</label>
+      <label class="tick"><input type="checkbox" id="checkUpdates"> Look for new versions and tell me</label>
     </section>
   </main>
 
@@ -56,6 +78,8 @@
       <div><span class="dim">Room code</span><br><strong id="roomCode" class="code"></strong></div>
       <div class="row"><button type="button" id="copy">Copy</button><button type="button" id="leave">Leave</button></div>
     </div>
+
+    <p id="lost" class="card warn" role="status" hidden>The connection to the host is lost. Trying to get back in…</p>
 
     <section id="blocked" class="card warn" hidden>
       <h2>Your permission is needed</h2>
@@ -93,11 +117,14 @@
         <p id="nowText"></p>
         <p id="nowUrl" class="url"></p>
         <p id="nowState" class="dim"></p>
+        <p id="voteText" class="dim" role="status" hidden></p>
         <div class="row">
           <button type="button" id="showTab">Show tab</button>
           <button type="button" id="reopen">Open video again</button>
           <button type="button" id="next">Next video</button>
           <button type="button" id="ask">Ready check</button>
+          <button type="button" id="voteSkip" hidden></button>
+          <button type="button" id="votePause" hidden></button>
         </div>
       </div>
     </section>
@@ -115,6 +142,7 @@
       <h2 id="queueTitle">Up next</h2>
       <p id="queueEmpty" class="dim">The queue is empty.</p>
       <ol id="queueList"></ol>
+      <p id="noAdding" class="dim" hidden>The host has decided that you cannot add videos.</p>
       <form id="addForm">
         <label for="url">Add a video by its link</label>
         <input id="url" name="url" type="text" inputmode="url" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="https://…" aria-describedby="urlHelp">
@@ -128,6 +156,7 @@
 
     <div role="tabpanel" id="chatPanel" aria-labelledby="chatTab" hidden>
       <div id="log" role="log" aria-label="Messages" tabindex="0"></div>
+      <p id="noWriting" class="dim" hidden>The host has decided that you cannot write in the chat.</p>
       <form id="chatForm">
         <label for="message">Message</label>
         <div class="row">
@@ -135,13 +164,12 @@
           <button type="submit" class="main">Send</button>
         </div>
       </form>
-      <label class="tick"><input type="checkbox" id="toasts"> Show messages in the video tab too</label>
+      <label class="tick"><input type="checkbox" id="toasts" data-setting="toasts"> Show messages in the video tab too</label>
     </div>
 
     <div role="tabpanel" id="peoplePanel" aria-labelledby="peopleTab" tabindex="0" hidden>
-      <label id="controlAllRow" class="tick"><input type="checkbox" id="controlAll"> Everybody can control the video</label>
       <ul id="peopleList"></ul>
-      <label id="askJoinRow" class="tick"><input type="checkbox" id="askJoin"> Ask me before somebody joins</label>
+      <section id="roomOptions" class="card" hidden aria-label="Settings of this room"></section>
     </div>
   </main>
 </body>

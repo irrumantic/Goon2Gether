@@ -35,9 +35,9 @@ const REASONS = {
 
 export class Link {
   /** on: { open(), join(id), message(id, msg), leave(id), fail(text) }
-      signal: another PeerJS server, and for tests a delay added to every message */
+      signal: another PeerJS server, and for tests a delay added to every message (keep is for room.js) */
   constructor(on, signal = {}) {
-    const { delay = 0, jitter = 0, ...server } = signal ?? {};
+    const { delay = 0, jitter = 0, keep, ...server } = signal ?? {};
     Object.assign(this, { on, server, delay, jitter, conns: new Map(), closed: false, up: false });
     this.timer = setInterval(() => this.#beat(), ALIVE);
   }
