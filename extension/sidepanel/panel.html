@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Goon2Gether</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <h1>Goon2Gether</h1>
+  <p id="error" class="card bad" role="alert" hidden></p>
+  <p id="notice" class="card" role="status" hidden></p>
+
+  <section id="sites" class="card" hidden>
+    <h2>Limited to some sites</h2>
+    <p>Goon2Gether is not allowed on all sites in this browser, so some videos will not open.</p>
+    <button type="button" id="allowSites">Allow all sites</button>
+  </section>
+
+  <main id="start" hidden>
+    <div class="field">
+      <label for="name">Your name (others in the room see it)</label>
+      <input id="name" name="name" form="createForm" type="text" required maxlength="24" autocomplete="nickname" spellcheck="false">
+    </div>
+    <form id="createForm" aria-labelledby="createTitle">
+      <h2 id="createTitle">Create a room</h2>
+      <button type="submit" class="main">Create room</button>
+    </form>
+    <form id="joinForm" aria-labelledby="joinTitle">
+      <h2 id="joinTitle">Join a room</h2>
+      <label for="code">Room code</label>
+      <input id="code" name="code" type="text" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="codeHelp">
+      <p id="codeHelp" class="dim">12 letters and digits, from the host. Spaces do not matter. The connection is direct: the host can see your IP address, and you can see theirs.</p>
+      <button type="submit">Join room</button>
+    </form>
+    <section id="updates" class="dim" aria-label="Version and updates">
+      <p id="updateText" role="status"></p>
+      <button type="button" id="updateButton" class="small" hidden></button>
+    </section>
+  </main>
+
+  <main id="connecting" class="card" hidden>
+    <p id="connectingText" role="status"></p>
+    <button type="button" id="giveUp">Cancel</button>
+  </main>
+
+  <main id="room" hidden>
+    <div class="row spread card">
+      <div><span class="dim">Room code</span><br><strong id="roomCode" class="code"></strong></div>
+      <div class="row"><button type="button" id="copy">Copy</button><button type="button" id="leave">Leave</button></div>
+    </div>
+
+    <section id="blocked" class="card warn" hidden>
+      <h2>Your permission is needed</h2>
+      <p>The room is playing a video on <strong id="blockedSite"></strong>. The page only opens if you allow this site.</p>
+      <p id="blockedUrl" class="url"></p>
+      <button type="button" id="allowBlocked" class="main">Allow and open</button>
+    </section>
+
+    <section id="door" hidden>
+      <h2>Wants to join</h2>
+      <ul id="waitingList"></ul>
+    </section>
+
+    <section id="approvals" hidden>
+      <h2>Waiting for approval</h2>
+      <ul id="pendingList"></ul>
+    </section>
+
+    <section id="check" class="card" hidden>
+      <h2 id="checkTitle"></h2>
+      <p id="checkText" role="status"></p>
+      <div class="row"><button type="button" id="ready"></button><button type="button" id="startNow">Start now</button></div>
+    </section>
+
+    <div role="tablist" aria-label="Room" class="tabs">
+      <button type="button" role="tab" id="videosTab" aria-selected="true">Videos</button>
+      <button type="button" role="tab" id="chatTab" aria-selected="false" tabindex="-1">Chat <span id="unread" class="count" hidden></span></button>
+      <button type="button" role="tab" id="peopleTab" aria-selected="false" tabindex="-1">People <span id="peopleCount" class="dim"></span></button>
+    </div>
+
+    <div role="tabpanel" id="videosPanel" aria-labelledby="videosTab">
+    <section aria-labelledby="nowTitle">
+      <h2 id="nowTitle">Now playing</h2>
+      <div class="card">
+        <p id="nowText"></p>
+        <p id="nowUrl" class="url"></p>
+        <p id="nowState" class="dim"></p>
+        <div class="row">
+          <button type="button" id="showTab">Show tab</button>
+          <button type="button" id="reopen">Open video again</button>
+          <button type="button" id="next">Next video</button>
+          <button type="button" id="ask">Ready check</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tabCard" class="card" aria-labelledby="tabHead" hidden>
+      <h2 id="tabHead">Open tab</h2>
+      <p id="tabText"></p>
+      <div class="row">
+        <button type="button" id="playTab" class="main">Play this tab</button>
+        <button type="button" id="queueTab">Add to queue</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="queueTitle">
+      <h2 id="queueTitle">Up next</h2>
+      <p id="queueEmpty" class="dim">The queue is empty.</p>
+      <ol id="queueList"></ol>
+      <form id="addForm">
+        <label for="url">Add a video by its link</label>
+        <input id="url" name="url" type="text" inputmode="url" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="https://…" aria-describedby="urlHelp">
+        <p id="urlHelp" class="dim"></p>
+        <details class="dim"><summary>Which sites are on the list?</summary><p id="siteList"></p></details>
+        <button type="submit" class="main">Add to queue</button>
+      </form>
+    </section>
+
+    </div>
+
+    <div role="tabpanel" id="chatPanel" aria-labelledby="chatTab" hidden>
+      <div id="log" role="log" aria-label="Messages" tabindex="0"></div>
+      <form id="chatForm">
+        <label for="message">Message</label>
+        <div class="row">
+          <input id="message" name="message" type="text" required maxlength="500" autocomplete="off" enterkeyhint="send">
+          <button type="submit" class="main">Send</button>
+        </div>
+      </form>
+      <label class="tick"><input type="checkbox" id="toasts"> Show messages in the video tab too</label>
+    </div>
+
+    <div role="tabpanel" id="peoplePanel" aria-labelledby="peopleTab" tabindex="0" hidden>
+      <label id="controlAllRow" class="tick"><input type="checkbox" id="controlAll"> Everybody can control the video</label>
+      <ul id="peopleList"></ul>
+      <label id="askJoinRow" class="tick"><input type="checkbox" id="askJoin"> Ask me before somebody joins</label>
+    </div>
+  </main>
+</body>
+</html>
