@@ -48,12 +48,13 @@ async function web(served) {
       if (u.pathname === '/novideo') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><title>No video here</title><p>text'); }
       const src = u.searchParams.get('len') === 'short' ? '/short.webm' : '/long.webm';
       r.setHeader('content-type', 'text/html');
+      if (u.searchParams.has('strict')) r.setHeader('content-security-policy', "frame-src 'none'; script-src 'unsafe-inline'");
       return r.end(`<!doctype html><title>Video ${u.searchParams.get('v') ?? ''} on ${u.hostname}</title><body style="margin:0;background:#222">
         <div id=box style="width:640px;height:360px"><video id=v ${['loop', 'controls'].filter((a) => u.searchParams.has(a)).join(' ')} src="${u.searchParams.has('advert') ? '/short.webm' : src}" style="width:100%;height:100%"></video></div><div id=bar style="width:640px;height:20px;background:#555"></div><p>text</p>
         <script>if (!v.controls) v.onclick = () => (v.paused ? v.play() : v.pause());
           { let drag = false, was; const to = (e) => { v.currentTime = Math.max(0, e.offsetX / 640) * v.duration; };      // a seek bar like the ones sites draw
           bar.onpointerdown = (e) => { bar.setPointerCapture(e.pointerId); drag = true; was = !v.paused; v.pause(); to(e); }; bar.onpointermove = (e) => drag && to(e); bar.onpointerup = () => { drag = false; if (was) v.play(); }; }
-        addEventListener('keydown', (e) => ({ k: () => (v.paused ? v.play() : v.pause()), l: () => { v.currentTime += 30; }, f: () => { v.playbackRate = 1.5; } })[e.key]?.())</script>
+        window.typed = []; addEventListener('keydown', (e) => window.typed.push(e.key), true); addEventListener('keydown', (e) => ({ k: () => (v.paused ? v.play() : v.pause()), l: () => { v.currentTime += 30; }, f: () => { v.playbackRate = 1.5; } })[e.key]?.())</script>
         ${u.searchParams.has('advert') ? `<script>v.addEventListener('ended', () => { document.title += ' after the advert'; v.src = '${src}'; v.play(); }, { once: true })</script>` : ''}`);
     }
     const size = fs.statSync(file).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? '');
@@ -138,6 +139,10 @@ export async function world({ delay = 0, jitter = 0, keep } = {}) {   // keep: h
       async press(label) { await me.tab().mouse.click(...await me.overlay(label)); },
       async closePanel() { await me.panel.close(); },
       async openPanel() { me.panel = await ctx.newPage(); me.panel.on('pageerror', (e) => errors.push(e.message)); await me.panel.goto(url); },
+      /** A keyboard shortcut. The real keys belong to the browser window, which a test cannot press */
+      shortcut: (name) => ctx.serviceWorkers().at(-1).evaluate((n) => chrome.commands.onCommand.dispatch(n), name),
+      /** Something in the page that nobody has clicked for: a script of the site, or a media key */
+      async unasked(code) { const cdp = await ctx.newCDPSession(me.tab()); try { return (await cdp.send('Runtime.evaluate', { expression: code, userGesture: false, awaitPromise: true, returnByValue: true })).result.value; } finally { await cdp.detach(); } },
       /** A real key press in the video tab, as opposed to a script that changes the video */
       key: async (k) => { await me.tab().bringToFront(); await me.tab().keyboard.press(k); },
       /** Drags the mouse along a seek bar, rests a moment, and returns what "meanwhile" says before letting go */

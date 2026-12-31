@@ -27,6 +27,7 @@
       if (m.t === 'target') target = m.target;
       if (m.t === 'check' && role.active) setCheck(m.check, m.start);
       if (m.t === 'toast' && role.active) overlay.toast(m.who, m.text);
+      if (m.t === 'write' && role.active) overlay.write(m.on && !overlay.writing, () => overlay.toast('', 'This page does not allow writing over the video. Use the side panel.'));
     });
     lastPage = '';
   }
@@ -53,6 +54,20 @@
   function seek(pos) { commands.seeking = Date.now(); video.currentTime = pos; }
   function setRate(rate) { if (Math.abs(video.playbackRate - rate) > 0.001) { commands.ratechange = Date.now(); video.playbackRate = rate; } }
 
+  /** What the user does outside the page: media keys, a headset, the small floating player. For going on, Chrome tells the page
+      that somebody has done something. For pausing it does not, and sites also pause by themselves. So the first pause is undone
+      with a word about it, and one more within seconds is meant. */
+  let doubt = 0;
+  function meant(type) {
+    if (type === 'play') return navigator.userActivation.isActive;
+    if (type !== 'pause' || role.host || !target?.playing || mine || away || check || video.readyState < 2 || !video.isConnected) return false;
+    if (document.hidden && (video.muted || !video.webkitAudioDecodedByteCount)) return false;      // Chrome stops silent videos in the background
+    const again = Date.now() - doubt < 5000;
+    if (!again && Date.now() - doubt > 60000) overlay.toast('', `Something paused your video. If it was you, pause once more to stop it ${role.may ? 'for everybody' : 'for yourself'}.`);
+    doubt = again ? 0 : Date.now();
+    return again;
+  }
+
   /** Did the user do this? Chrome hides clicks on its own video controls from the page. There, what counts is whether the page
       was used in the last seconds at all, or the user is in the middle of something. While its slider is dragged, the video is
       paused; it goes on when the slider is let go, however long that takes. */
@@ -61,7 +76,7 @@
     const sliding = slider;
     if (type === 'play') slider = false;
     const now = Date.now();
-    const yes = held || now - lastInput < 1000 || (video.controls && (sliding || navigator.userActivation.isActive || now - handAt < 1500));
+    const yes = held || now - lastInput < 1000 || (video.controls && (sliding || navigator.userActivation.isActive || now - handAt < 1500)) || meant(type);
     if (yes) handAt = now;
     return yes;
   }

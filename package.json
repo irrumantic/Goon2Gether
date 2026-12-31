@@ -1,6 +1,6 @@
 {
   "name": "goon2gether",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Browser extension to watch videos in sync with friends, peer to peer",

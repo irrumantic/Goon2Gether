@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Goon2Gether",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Watch videos in sync with friends on the sites you already use, with a shared queue. Peer to peer.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAosU4J7YFBzyAoJN0xgS6L/YnHahxwLlW8kfNy0G9gv8/OG8Uf2c26wPPLGkMpqtnG572fojOYVrjJh2piAclMi2AnUZovjXP4BVkb4vu6lgejbWe6bpz7T3Us4x8xQZv19dTPa3O9YHToUo8YeuNoZBcdhG1RywhVvUezHZzE8o5AScSBncmuKLiXqeKu/JegFGhhXdLwT9FrlrPxTXhxv9esja5GrDGO9R3Bk209KZYUtz3L7elHXLncvs2JHBAq0XZ8LuQhvsqCALZARWhTC26Xhldo1ovRaX41aPipIlX19MQiwvUQmJ26can4BAviCg/pLzHDwzWy+y8eVBwQQIDAQAB",
   "minimum_chrome_version": "116",
@@ -9,5 +9,11 @@
   "host_permissions": ["*://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "Open Goon2Gether" },
-  "side_panel": { "default_path": "sidepanel/panel.html" }
+  "side_panel": { "default_path": "sidepanel/panel.html" },
+  "commands": {
+    "write": { "suggested_key": { "default": "Alt+C" }, "description": "Write a message over the video" },
+    "next": { "suggested_key": { "default": "Alt+N" }, "description": "Next video, or vote for it" },
+    "ready": { "suggested_key": { "default": "Alt+R" }, "description": "Ready check: ask everybody, or say that you are ready" }
+  },
+  "web_accessible_resources": [{ "resources": ["content/write.html"], "matches": ["*://*/*"], "use_dynamic_url": true }]
 }

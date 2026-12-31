@@ -1,11 +1,11 @@
-/* What the extension draws in the watch tab: messages, the ready check and "Click for sound".
+/* What the extension draws in the watch tab: messages, the box to write one, the ready check and "Click for sound".
    It is a popover, because only the browser's top layer shows over a fullscreen player. The shadow root is closed, so
    the page can see that there is a layer, but not what it says. */
 globalThis.G2GOverlay ??= (() => {
   const SHOWN = 8000, MOST = 4;
   const CARD = 'box-sizing:border-box;max-width:100%;padding:10px 14px;border-radius:12px;background:#17151df0;color:#f1eef8;font:15px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;box-shadow:0 4px 16px #0008;';
   let layer = null, top = null, list = null;
-  const parts = {};           // what stands at the top: check, sound
+  const parts = {};           // what stands at the top: check, sound, write
 
   function el(tag, css, text) { const e = document.createElement(tag); e.style.cssText = css; if (text != null) e.textContent = text; return e; }
 
@@ -58,6 +58,18 @@ globalThis.G2GOverlay ??= (() => {
     sound(onClick) { put('sound', onClick && [button('Click for sound', onClick)]); },
     /** text, and a button if there is something to do */
     check(text, label, onClick) { put('check', text && [el('div', CARD, text), ...(label ? [button(label, onClick)] : [])]); },
+    /** The box to write a message, a page of the extension in a frame. onFail: this page does not allow it */
+    write(on, onFail) {
+      if (!on) { put('write', null); return focus(); }
+      if (parts.write) return parts.write.querySelector('iframe').focus();
+      const box = el('iframe', 'width:min(560px,calc(100vw - 32px));height:56px;border:0;border-radius:12px;pointer-events:auto;box-shadow:0 4px 16px #0008;background:#17151d');
+      box.title = 'Write to your Goon2Gether room';
+      const late = setTimeout(() => { put('write', null); onFail(); }, 3000);
+      box.addEventListener('load', () => { clearTimeout(late); box.focus(); });
+      box.src = chrome.runtime.getURL('content/write.html');
+      put('write', [box]);
+    },
+    get writing() { return !!parts.write; },
     clear() { for (const name of Object.keys(parts)) put(name, null); list?.replaceChildren(); tidy(); },
   };
 })();

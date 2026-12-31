@@ -33,6 +33,10 @@ const REASONS = {
   'browser-incompatible': 'This browser does not support peer-to-peer connections.',
 };
 
+/* Only a service that tells each browser its own address (STUN). PeerJS also names relays for people who cannot connect directly,
+   but those were closed in December 2023. */
+const NETWORK = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+
 export class Link {
   /** on: { open(), join(id), message(id, msg), leave(id), fail(text) }
       signal: another PeerJS server, and for tests a delay added to every message (keep is for room.js) */
@@ -56,7 +60,7 @@ export class Link {
 
   /** The room asks the server for its own id; a guest takes any. */
   async #start(id) {
-    const config = { ...(this.server.config ?? peerjs.util.defaultConfig), certificates: [await certificate] };
+    const config = { ...(this.server.config ?? NETWORK), certificates: [await certificate] };
     if (this.closed) return false;                   // left again while waiting
     const options = { ...this.server, config };
     this.peer = id ? new Peer(id, options) : new Peer(options);

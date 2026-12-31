@@ -2,7 +2,7 @@
    Each one starts three or four browsers. With all of them at once on four cores, videos fell out of step for that reason alone. */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-const names = process.argv.length > 2 ? process.argv.slice(2) : ['lost', 'control', 'tabs', 'sync', 'social', 'rooms', 'crash', 'people', 'queue', 'update'];   // the long ones first
+const names = process.argv.length > 2 ? process.argv.slice(2) : ['lost', 'control', 'tabs', 'sync', 'social', 'rooms', 'crash', 'people', 'queue', 'update', 'keys'];   // the long ones first
 const AT_ONCE = 6;
 let good = true;
 

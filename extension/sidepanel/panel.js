@@ -302,10 +302,14 @@ function showCustom(on) {
   $('customOptions').replaceChildren(...(on ? options(reader(custom), (...change) => set(custom, ...change), 'People who join can') : []));
 }
 $('customize').addEventListener('click', () => showCustom(!custom));
-$('openSettings').addEventListener('click', () => { inSettings = true; showCustom(false); draw(); $('closeSettings').focus(); });
+$('openSettings').addEventListener('click', () => { inSettings = true; showCustom(false); drawShortcuts(); draw(); $('closeSettings').focus(); });
 $('closeSettings').addEventListener('click', () => { inSettings = false; draw(); $('openSettings').focus(); });
 // settings of this person, not of the room. The same box can be in more than one place
 for (const box of document.querySelectorAll('[data-setting]')) box.addEventListener('change', () => { chrome.storage.local.set({ [box.dataset.setting]: box.checked }); room({ t: box.dataset.setting, on: box.checked }); });
+async function drawShortcuts() {
+  $('shortcuts').replaceChildren(...(await chrome.commands.getAll()).filter((c) => c.description).map((c) => { const li = el('li'); li.append(el('span', c.description), el('kbd', c.shortcut || 'not set')); return li; }));
+}
+$('changeShortcuts').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 async function loadSettings() {
   const { roomDefaults, askJoin, toasts } = await chrome.storage.local.get({ roomDefaults: null, askJoin: true, toasts: true });
   const now = cleanSettings(roomDefaults ?? { ask: askJoin });   // askJoin: how versions before 0.6 kept it

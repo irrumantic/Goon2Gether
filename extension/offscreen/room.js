@@ -61,7 +61,11 @@ const view = () => ({
   phase: A.phase, code: A.code, me: A.me, host: A.host, room: A.room, self: A.self, blocked: A.blocked,
   error: A.error, notice: A.notice, unread: A.unread, toasts: A.toasts, lost: A.lostAt !== null,
 });
-function notice(text) { A.notice = cleanText(text, 200); show(); }
+function notice(text) {
+  A.notice = cleanText(text, 200);
+  if (A.notice && !panels.size) active?.postMessage({ t: 'toast', who: '', text: A.notice });      // nobody would see it otherwise
+  show();
+}
 
 let shownBadge = 0;
 /** The number on the extension's icon: what the user misses while the panel is closed. */
@@ -526,6 +530,21 @@ function request(m) {
   const r = m.t === 'say' ? say(HOST, m.text) : m.t === 'steer' ? steer(HOST, m) : act(HOST, m.t, m);
   if (r?.error) notice(r.error);
 }
+
+/** A keyboard shortcut. It does what the button in the panel would do. */
+function command(name) {
+  if (A.phase !== 'in' || A.lostAt !== null || !A.room) return;
+  const { current, queue, check, votes } = A.room, mine = A.room.people.find((p) => p.id === A.me)?.rights;
+  const may = (right) => A.host || mine?.[right] === true, no = (right) => notice(`The host has decided that you cannot ${RIGHTS[right]}.`);
+  if (name === 'write') { if (may('chat')) active?.postMessage({ t: 'write', on: true }); else no('chat'); }
+  if (name === 'next') {
+    if (!current && !queue.length) notice('The queue is empty.');
+    else if (may('videos')) request({ t: 'next', id: current?.id ?? null });
+    else if (votes && current) request({ t: 'vote', kind: 'skip', on: !votes.skip.by.includes(A.me) });
+    else no('videos');
+  }
+  if (name === 'ready') { if (check) request({ t: 'ready', on: true }); else if (may('control')) request({ t: 'ask' }); else no('control'); }
+}
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m?.to !== 'room') return;
   if (m.t === 'view') { reply({ ...view(), chat: A.chat }); return; }
@@ -536,6 +555,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   else if (m.t === 'leave') leaveRoom();
   else if (A.phase !== 'in') return;
   else if (m.t === 'reopen') reopen();
+  else if (m.t === 'command') command(m.name);
+  else if (m.t === 'written') active?.postMessage({ t: 'write', on: false });
   else if (m.t === 'accessChanged') { if (A.blocked) reopen(); else show(); }
   else if (m.t === 'tabClosed') { stopPlayers(); if (A.opened) setSelf('closed'); }
   else if (m.t === 'toasts') { A.toasts = m.on === true; show(); }

@@ -31,6 +31,7 @@ Needs Chrome or Edge 116 or later.
 | **Your own pause** | Somebody without control can still pause for themselves. Pressing play catches up. |
 | **Ready check** | Opens the video for everybody but keeps it paused. It starts by itself when all have pressed "I'm ready". Also good for a break. Anybody who can control the video can start without the rest. |
 | **Chat** | In the side panel, and for a few seconds over the video, also in fullscreen. Each person can turn the messages over the video off. Newcomers do not see earlier messages. |
+| **Shortcuts** | **Alt+C** writes a message over the video, also in fullscreen; Enter sends it. **Alt+N** goes to the next video, or votes for it. **Alt+R** starts a ready check, or answers one. You can change them in the settings. |
 | **People** | Everybody sees who is in step, loading, paused, or has left the video. |
 
 Emotes are left for later on purpose.
@@ -55,10 +56,11 @@ Coming from version 0.5.0 or older, you have to do more, once: remove Goon2Gethe
 - The connection is direct, so **the host sees the IP address of every guest, and guests see the host's**. Guests do not see each other's. A VPN hides it.
 - This is already so while somebody waits to be let in, because the question itself needs the connection. Whoever has the code can see the host's IP address, so only give it to people you trust.
 - PeerJS' public server introduces the browsers to each other. It sees IP addresses and room codes, but not links, names or anything else said in the room.
-- If two browsers cannot reach each other directly, PeerJS' public relay passes their messages on. They stay encrypted, so the relay cannot read them.
+- A public server of Google tells each browser its own address, which it needs for the direct connection. It learns nothing else.
+- There is no relay. If two browsers cannot reach each other directly, for example behind a strict router, they cannot be in the same room.
 - People in the room see your name, the links you add, what you write and whether your video is playing. Somebody who has not been let in sees none of that.
 - Messages go through the host's browser. They are gone when the room ends.
-- The video site can tell that the extension shows something in the tab, but not read it.
+- The video site can tell that something is shown in the tab, but not read it. What you type over the video goes to a page of the extension, not to the site.
 - Links are shared exactly as pasted. Some sites put personal data into their links.
 - To look for new versions, your browser asks GitHub for one small file every three hours, unless you turn that off. GitHub sees your IP address, as with any page you open there.
 - Nothing is stored except your name and a few settings, in your own browser. There are no statistics.

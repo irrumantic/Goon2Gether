@@ -85,15 +85,25 @@ async function badge(count) {
   await chrome.action.setBadgeText({ text });
 }
 
+/* ---------- keyboard shortcuts. The user can change them on chrome://extensions/shortcuts ---------- */
+
+chrome.commands.onCommand.addListener(async (name) => {
+  if (!(await hasRoom())) return;
+  if (name === 'write') await showTab();             // the box is drawn there
+  await toRoom({ t: 'command', name });
+});
+/** Brings the watch tab to the front. */
+async function showTab() {
+  const watch = await getWatch(), tab = watch && await chrome.tabs.update(watch.tabId, { active: true }).catch(() => null);
+  if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  return { shown: !!tab };
+}
+
 const handlers = {
   startRoom: async () => { await startRoom(); return { ok: true }; },
   hasRoom: async () => ({ open: await hasRoom() }),
   openVideo,
-  showTab: async () => {
-    const watch = await getWatch();
-    const tab = watch && await chrome.tabs.update(watch.tabId, { active: true }).catch(() => null);
-    return { shown: !!tab };
-  },
+  showTab,
   badge: async ({ count }) => { await badge(count); return { ok: true }; },
   endRoom: async () => {
     await setWatch(null);

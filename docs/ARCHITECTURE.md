@@ -17,7 +17,7 @@
 | Connection | `extension/offscreen/link.js` | Peer-to-peer messages. |
 | Service worker | `extension/background.js` | Opens the watch tab and puts the player script into it. |
 | Player | `extension/content/player.js`, `drift.js` | Reads the host's video, steers a guest's video. |
-| Overlay | `extension/content/overlay.js` | Draws messages, the ready check and the sound button over the video. |
+| Overlay | `extension/content/overlay.js`, `write.html` | Draws messages, the ready check, the sound button and the box to write in over the video. |
 | New versions | `extension/updates.js`, `extension/shared/version.js` | Looks for a newer version and tells the user. |
 | Panel | `extension/sidepanel/` | Shows the room, passes clicks on. |
 
@@ -95,7 +95,7 @@ A video with `loop` starts over instead of ending. The distance is then measured
 
 There is still one leading video, the host's. If a guest pauses, their player tells the host's player to pause, and everybody follows that one, including the guest.
 
-1. **Was it the user?** Players also change by themselves, and because of us. `player.js` remembers its own commands; one event is explained by each. Of the rest, only what happens within a second of a key or click, or while the mouse is held down, is the user's. Chrome hides clicks on its own video controls (`<video controls>`) from the page; there, `navigator.userActivation` has to do.
+1. **Was it the user?** Players also change by themselves, and because of us. `player.js` remembers its own commands; one event is explained by each. Of the rest, only what happens within a second of a key or click, or while the mouse is held down, is the user's. Chrome hides clicks on its own video controls (`<video controls>`) from the page; there, `navigator.userActivation` has to do. Media keys, headsets and the small floating player also leave no key or click. When somebody goes on with them, Chrome sets `userActivation`. When somebody pauses, it does not, and that looks the same as a site that pauses by itself, as X does while scrolling. So the first such pause is undone with a word about it, and another one within five seconds is taken as meant.
 2. **What did they want?** Changes are collected until the hand is still, so dragging the seek bar is one jump.
 3. **Until the host's video has done the same,** the guest's player is not pulled back, for 3 seconds at most.
 
@@ -116,6 +116,10 @@ The question is asked in the panel and over the video. A click on the page has a
 Browsers refuse sound on a page that was never clicked. The video then starts muted, so that the picture is in step at once, with a button for the sound.
 
 Everything the extension draws there is in one `popover`, because only the top layer shows over a fullscreen player. Its shadow root is closed and it is made by the content script, so the page cannot read the messages. Messages do not catch clicks, and disappear after 8 seconds.
+
+The box to write in (`write.html`) is a page of the extension in a frame, inside that shadow root. If it were part of the site's page, the site could read every key, and its own shortcuts would react to them. The page has to be listed as `web_accessible_resources`; `use_dynamic_url` keeps sites from finding out with it that the extension is installed.
+
+Shortcuts come from `chrome.commands`, so they work whatever has the focus. The service worker passes them on, and `command()` in `room.js` does what the button in the panel would do. If the panel is closed, answers show over the video.
 
 While the panel is closed, the extension's icon counts unread messages and, for the host, people and links that wait for an answer.
 
@@ -145,7 +149,7 @@ Two Chromium browsers on one computer, a simulated line with 100 to 220 ms delay
 
 | | Worst difference | Median |
 |---|---|---|
-| 10 minutes without touching anything | 53 ms | 12 to 24 ms |
+| 10 minutes without touching anything | 64 ms | 1 to 24 ms |
 | After the host jumps | 56 ms | 5 to 49 ms |
 | After a guest without control jumps away | 42 ms | 8 to 41 ms |
 | At 1.5x speed | 210 ms | 4 to 58 ms |
@@ -153,7 +157,7 @@ Two Chromium browsers on one computer, a simulated line with 100 to 220 ms delay
 | After a guest pauses, plays, jumps or drags for everybody * | 85 ms | 5 to 51 ms |
 | Short video that starts over by itself * | 57 ms | 9 to 19 ms |
 
-Final runs of versions 0.1.0 to 0.6.0 together, with other browser tests running at the same time. Lines with * are from 0.3.0 only, with 60 to 120 ms delay. A host who waited alone for 7 minutes could still be joined.
+Final runs of versions 0.1.0 to 0.7.0 together, with other browser tests running at the same time. Lines with * are from 0.3.0 only, with 60 to 120 ms delay. A host who waited alone for 7 minutes could still be joined.
 
 A crashed browser is noticed after about 16 seconds.
 

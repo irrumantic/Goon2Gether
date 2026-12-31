@@ -19,7 +19,9 @@ section, form, .field { margin-block-end: 20px; }
 #custom { margin-block: 12px 0; }
 section form { margin-block: 12px 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
+kbd { font: 600 0.8125rem ui-monospace, monospace; white-space: nowrap; }
 li { padding: 8px 10px; margin-block-end: 6px; background: var(--card); border-radius: 8px; }
+.plain li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; margin: 0; background: none; }
 label { display: block; margin-block-end: 4px; font-weight: 600; }
 input:not([type=checkbox]) { width: 100%; min-height: 40px; padding: 8px 10px; margin-block-end: 8px; font: inherit; font-size: 1rem; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 input:user-invalid { border-color: #d92d3a; }
